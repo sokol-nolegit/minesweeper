@@ -284,7 +284,7 @@
         const list = Object.values(data)
           .filter(x => x && typeof x.time === 'number' && x.time > 0)
           .sort((a, b) => a.time - b.time)
-          .slice(0, 10);
+          .slice(0, 5);
 
         lbBody.innerHTML = list.map((item, i) => {
           const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : (i + 1) + '.';
