@@ -97,7 +97,6 @@
     .c8 { color: #8b949e; }
     .hint { margin-top: 12px; font-size: 12px; color: #8b949e; }
 
-    /* Таблица рекордов */
     .leaderboard {
       margin-top: 24px;
       width: 100%;
@@ -127,7 +126,6 @@
     tr:last-child td { border-bottom: none; }
     .time-col { text-align: right; font-family: monospace; color: #3fb950; font-weight: bold; }
 
-    /* Модальное окно ввода ника при победе */
     .modal-backdrop {
       position: fixed; inset: 0;
       background: rgba(1, 4, 9, 0.75);
@@ -193,7 +191,6 @@
     </table>
   </div>
 
-  <!-- Окно сохранения рекорда -->
   <div class="modal-backdrop" id="win-modal">
     <div class="modal">
       <h3>🎉 Победа!</h3>
@@ -207,8 +204,7 @@
   </div>
 
   <script>
-    // ВСТАВЬТЕ СЮДА ВАШУ ССЫЛКУ ИЗ FIREBASE
-    const DB_URL = "https://firebasedatabase.app";
+    const DB_URL = "https://" + "minesweepers-9b975-default-rtdb.europe-west1.firebasedatabase.app";
 
     let diffKey = 'easy', diffName = 'Новичок';
     let rows = 9, cols = 9, totalMines = 10;
@@ -224,7 +220,6 @@
     const winModal = document.getElementById('win-modal');
     const nameInput = document.getElementById('player-name');
 
-    // Подставляем сохранённый ранее ник из localStorage
     nameInput.value = localStorage.getItem('ms_nick') || '';
 
     function setDiff(key, r, c, m, btn) {
@@ -314,104 +309,101 @@
         firstClick = false;
         placeMines(r, c);
         timerInterval = setInterval(() => {
-        seconds = Math.min(999, seconds + 1);
-        timerEl.textContent = String(seconds).padStart(3, '0');
+          seconds = Math.min(999, seconds + 1);
+          timerEl.textContent = String(seconds).padStart(3, '0');
         }, 1000);
-        }
-        if (cell.mine) {
-        endGame(false, cell);
-        return;
-        }
-        reveal(cell);
-        if (opened === rows * cols - totalMines) endGame(true);
-        }
-        function reveal(cell) {
-        if (cell.open || cell.flag) return;
-        cell.open = true;
-        cell.el.classList.add('open');
-        opened++;
-        if (cell.count > 0) {
-        cell.el.textContent = cell.count;
-        cell.el.classList.add('c' + cell.count);
-        } else {
-        neighbors(cell.r, cell.c).forEach(reveal);
-        }
-        }
-        function endGame(win, explodedCell) {
-        gameOver = true;
-        clearInterval(timerInterval);
-        resetBtn.textContent = win ? '😎' : '😵';
-        grid.flat().forEach(cell => {
-        if (cell.mine) {
-        cell.el.textContent = '💣';
-        if (!win) cell.el.classList.add('open');
-        }
-        });
-        if (explodedCell) explodedCell.el.classList.add('mine');
-        if (win && seconds > 0) {
-        document.getElementById('final-time').textContent = seconds;
-        winModal.style.display = 'flex';
-        nameInput.focus();
-        }
-        }
-        function closeModal() {
-        winModal.style.display = 'none';
-        }
-        async function submitScore() {
-        const rawName = nameInput.value.trim() || 'Аноним';
-        const safeName = rawName.replace(/[<>]/g, '').slice(0, 20);
-        localStorage.setItem('ms_nick', safeName);
-        const btn = document.getElementById('save-score-btn');
-        btn.disabled = true;
-        btn.textContent = 'Сохранение...';
-        try {
-        await fetch(${DB_URL}/scores/${diffKey}.json, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-        name: safeName,
-        time: seconds,
-        date: Date.now()
-        })
-        });
-        closeModal();
-        loadLeaderboard();
-        } catch (e) {
-        alert('Не удалось сохранить рекорд. Проверьте ссылку DB_URL.');
-        } finally {
-        btn.disabled = false;
-        btn.textContent = 'Сохранить';
-        }
-        }
-        async function loadLeaderboard() {
-        if (DB_URL.includes('ВАШ_ПРОЕКТ')) {
-        lbBody.innerHTML = 'Подключите Firebase DB_URL в коде';
-        return;
-        }
-        lbBody.innerHTML = 'Загрузка...';
-        try {
-        const res = await fetch(${DB_URL}/scores/${diffKey}.json);
-        const data = await res.json();
-        if (!data) {
-        lbBody.innerHTML = 'Пока нет рекордов. Будь первым!';
-        return;
-        }
-        const list = Object.values(data)
-        .filter(item => item && typeof item.time === 'number' && item.time > 0)
-        .sort((a, b) => a.time - b.time)
-        .slice(0, 10);
-        lbBody.innerHTML = list.map((item, idx) => {
-        const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : ${idx + 1}.;
-        const escName = String(item.name).replace(/[<>&]/g, c => ({'<':'<','>':'>','&':'&'}[c]));
-        return `
-        ${medal}
-        ${escName}
-        ${item.time} сек
-        `;
-        }).join('');
-        } catch (e) {
-        lbBody.innerHTML = 'Ошибка загрузки базы';
-        }
-        }
-        initGame();
-        loadLeaderboard();
+      }
+
+      if (cell.mine) {
+      endGame(false, cell);
+return;
+}
+reveal(cell);
+if (opened === rows * cols - totalMines) endGame(true);
+}
+function reveal(cell) {
+if (cell.open || cell.flag) return;
+cell.open = true;
+cell.el.classList.add('open');
+opened++;
+if (cell.count > 0) {
+cell.el.textContent = cell.count;
+cell.el.classList.add('c' + cell.count);
+} else {
+neighbors(cell.r, cell.c).forEach(reveal);
+}
+}
+function endGame(win, explodedCell) {
+gameOver = true;
+clearInterval(timerInterval);
+resetBtn.textContent = win ? '😎' : '😵';
+grid.flat().forEach(cell => {
+if (cell.mine) {
+cell.el.textContent = '💣';
+if (!win) cell.el.classList.add('open');
+}
+});
+if (explodedCell) explodedCell.el.classList.add('mine');
+if (win && seconds > 0) {
+document.getElementById('final-time').textContent = seconds;
+winModal.style.display = 'flex';
+nameInput.focus();
+}
+}
+function closeModal() {
+winModal.style.display = 'none';
+}
+async function submitScore() {
+const rawName = nameInput.value.trim() || 'Аноним';
+const safeName = rawName.replace(/[<>]/g, '').slice(0, 20);
+localStorage.setItem('ms_nick', safeName);
+const btn = document.getElementById('save-score-btn');
+btn.disabled = true;
+btn.textContent = 'Сохранение...';
+try {
+await fetch(${DB_URL}/scores/${diffKey}.json, {
+method: 'POST',
+headers: { 'Content-Type': 'application/json' },
+body: JSON.stringify({
+name: safeName,
+time: seconds,
+date: Date.now()
+})
+});
+closeModal();
+loadLeaderboard();
+} catch (e) {
+alert('Не удалось сохранить рекорд. Проверьте настройки правил Firebase.');
+} finally {
+btn.disabled = false;
+btn.textContent = 'Сохранить';
+}
+}
+async function loadLeaderboard() {
+lbBody.innerHTML = 'Загрузка...';
+try {
+const res = await fetch(${DB_URL}/scores/${diffKey}.json);
+const data = await res.json();
+if (!data) {
+lbBody.innerHTML = 'Пока нет рекордов. Будь первым!';
+return;
+}
+const list = Object.values(data)
+.filter(item => item && typeof item.time === 'number' && item.time > 0)
+.sort((a, b) => a.time - b.time)
+.slice(0, 10);
+lbBody.innerHTML = list.map((item, idx) => {
+const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : ${idx + 1}.;
+const escName = String(item.name).replace(/[<>&]/g, c => ({'<':'<','>':'>','&':'&'}[c]));
+return `
+${medal}
+${escName}
+${item.time} сек
+`;
+}).join('');
+} catch (e) {
+lbBody.innerHTML = 'Ошибка загрузки базы';
+}
+}
+initGame();
+loadLeaderboard();
