@@ -6,157 +6,67 @@
   <title>SokolNoLegit — Minesweeper</title>
   <style>
     :root {
-      --bg: #0d1117;
-      --panel: #161b22;
-      --border: #30363d;
-      --cell-closed: #21262d;
-      --cell-hover: #30363d;
-      --cell-open: #0d1117;
-      --accent: #2ea043;
-      --text: #c9d1d9;
+      --bg: #0d1117; --panel: #161b22; --border: #30363d;
+      --cell-closed: #21262d; --cell-hover: #30363d; --cell-open: #0d1117;
+      --accent: #2ea043; --text: #c9d1d9;
     }
     * { box-sizing: border-box; user-select: none; }
     body {
-      margin: 0;
-      min-height: 100vh;
-      background: var(--bg);
-      color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      padding: 24px 16px;
+      margin: 0; min-height: 100vh; background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      display: flex; flex-direction: column; align-items: center; padding: 24px 16px;
     }
     h1 { margin: 0 0 16px; font-size: 22px; letter-spacing: 1px; }
-    .controls {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 8px;
-      margin-bottom: 14px;
-    }
+    .controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 14px; }
     button {
-      background: var(--panel);
-      color: var(--text);
-      border: 1px solid var(--border);
-      padding: 6px 14px;
-      border-radius: 6px;
-      cursor: pointer;
-      font-size: 14px;
-      transition: 0.15s;
+      background: var(--panel); color: var(--text); border: 1px solid var(--border);
+      padding: 6px 14px; border-radius: 6px; cursor: pointer; font-size: 14px;
     }
     button:hover { border-color: #8b949e; }
     button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
     .hud {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      width: 100%;
-      max-width: 420px;
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 10px 16px;
-      margin-bottom: 14px;
-      font-family: monospace;
-      font-size: 18px;
+      display: flex; justify-content: space-between; align-items: center;
+      width: 100%; max-width: 420px; background: var(--panel); border: 1px solid var(--border);
+      border-radius: 8px; padding: 10px 16px; margin-bottom: 14px; font-family: monospace; font-size: 18px;
     }
     #reset-btn { font-size: 20px; padding: 2px 10px; }
     #board {
-      display: grid;
-      gap: 3px;
-      background: var(--panel);
-      padding: 8px;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      overflow-x: auto;
-      max-width: 100%;
+      display: grid; gap: 3px; background: var(--panel); padding: 8px;
+      border: 1px solid var(--border); border-radius: 8px; overflow-x: auto; max-width: 100%;
     }
     .cell {
-      width: 28px;
-      height: 28px;
-      background: var(--cell-closed);
-      border-radius: 4px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-weight: 700;
-      font-size: 15px;
-      cursor: pointer;
+      width: 28px; height: 28px; background: var(--cell-closed); border-radius: 4px;
+      display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 15px; cursor: pointer;
     }
     .cell:hover:not(.open) { background: var(--cell-hover); }
     .cell.open { background: var(--cell-open); border: 1px solid #161b22; cursor: default; }
     .cell.mine { background: #da3633; }
-    .c1 { color: #58a6ff; }
-    .c2 { color: #3fb950; }
-    .c3 { color: #f85149; }
-    .c4 { color: #a371f7; }
-    .c5 { color: #d29922; }
-    .c6 { color: #39c5cf; }
-    .c7 { color: #db61a2; }
-    .c8 { color: #8b949e; }
+    .c1 { color: #58a6ff; } .c2 { color: #3fb950; } .c3 { color: #f85149; } .c4 { color: #a371f7; }
+    .c5 { color: #d29922; } .c6 { color: #39c5cf; } .c7 { color: #db61a2; } .c8 { color: #8b949e; }
     .hint { margin-top: 12px; font-size: 12px; color: #8b949e; }
-
     .leaderboard {
-      margin-top: 24px;
-      width: 100%;
-      max-width: 420px;
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 14px 16px;
+      margin-top: 24px; width: 100%; max-width: 420px; background: var(--panel);
+      border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px;
     }
-    .leaderboard h2 {
-      margin: 0 0 10px;
-      font-size: 16px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-    .leaderboard span.badge {
-      font-size: 12px;
-      background: #21262d;
-      padding: 2px 8px;
-      border-radius: 12px;
-      color: #8b949e;
-    }
+    .leaderboard h2 { margin: 0 0 10px; font-size: 16px; display: flex; justify-content: space-between; align-items: center; }
+    .badge { font-size: 12px; background: #21262d; padding: 2px 8px; border-radius: 12px; color: #8b949e; }
     table { width: 100%; border-collapse: collapse; font-size: 14px; }
     th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid #21262d; }
     th { color: #8b949e; font-weight: 500; }
     tr:last-child td { border-bottom: none; }
     .time-col { text-align: right; font-family: monospace; color: #3fb950; font-weight: bold; }
-
     .modal-backdrop {
-      position: fixed; inset: 0;
-      background: rgba(1, 4, 9, 0.75);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
+      position: fixed; inset: 0; background: rgba(1, 4, 9, 0.75);
+      display: none; align-items: center; justify-content: center; padding: 16px;
     }
     .modal {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 20px;
-      width: 100%;
-      max-width: 320px;
-      text-align: center;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
+      padding: 20px; width: 100%; max-width: 320px; text-align: center;
     }
-    .modal h3 { margin: 0 0 8px; }
-    .modal p { margin: 0 0 14px; font-size: 14px; color: #8b949e; }
     .modal input {
-      width: 100%;
-      padding: 8px 10px;
-      border-radius: 6px;
-      border: 1px solid var(--border);
-      background: var(--bg);
-      color: var(--text);
-      font-size: 14px;
-      margin-bottom: 12px;
-      outline: none;
+      width: 100%; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border);
+      background: var(--bg); color: var(--text); font-size: 14px; margin: 12px 0; outline: none;
     }
-    .modal input:focus { border-color: #58a6ff; }
     .modal-actions { display: flex; gap: 8px; justify-content: center; }
   </style>
 </head>
@@ -178,24 +88,16 @@
   <div class="leaderboard">
     <h2>🏆 Топ игроков <span class="badge" id="lb-diff-label">Новичок</span></h2>
     <table>
-      <thead>
-        <tr>
-          <th>#</th>
-          <th>Игрок</th>
-          <th style="text-align:right">Время</th>
-        </tr>
-      </thead>
-      <tbody id="lb-body">
-        <tr><td colspan="3" style="color:#8b949e; text-align:center;">Загрузка рекордов...</td></tr>
-      </tbody>
+      <thead><tr><th>#</th><th>Игрок</th><th style="text-align:right">Время</th></tr></thead>
+      <tbody id="lb-body"><tr><td colspan="3" style="color:#8b949e; text-align:center;">Загрузка...</td></tr></tbody>
     </table>
   </div>
 
   <div class="modal-backdrop" id="win-modal">
     <div class="modal">
-      <h3>🎉 Победа!</h3>
-      <p>Твоё время: <strong id="final-time" style="color:#3fb950;">0</strong> сек.<br>Введи ник для таблицы рекордов:</p>
-      <input type="text" id="player-name" maxlength="20" placeholder="Ник (например, github-логин)">
+      <h3 style="margin:0 0 8px;">🎉 Победа!</h3>
+      <p style="margin:0; font-size:14px; color:#8b949e;">Время: <strong id="final-time" style="color:#3fb950;">0</strong> сек.</p>
+      <input type="text" id="player-name" maxlength="20" placeholder="Ваш ник">
       <div class="modal-actions">
         <button class="active" id="save-score-btn" onclick="submitScore()">Сохранить</button>
         <button onclick="closeModal()">Закрыть</button>
@@ -203,11 +105,11 @@
     </div>
   </div>
 
-  <script>
-    const DB_URL = "https://" + "minesweepers-9b975-default-rtdb.europe-west1.firebasedatabase.app";
+    <script>
+    const HOST = ["minesweepers-9b975-default-rtdb", "europe-west1", "firebasedatabase.app"].join(".");
+    const DB_URL = "https:/" + "/" + HOST;
 
-    let diffKey = 'easy', diffName = 'Новичок';
-    let rows = 9, cols = 9, totalMines = 10;
+    let diffKey = 'easy', rows = 9, cols = 9, totalMines = 10;
     let grid = [], gameOver = false, firstClick = true, flags = 0, opened = 0;
     let timerInterval = null, seconds = 0;
 
@@ -226,8 +128,7 @@
       document.querySelectorAll('.controls button').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
       diffKey = key;
-      diffName = key === 'easy' ? 'Новичок' : key === 'medium' ? 'Любитель' : 'Профи';
-      lbDiffLabel.textContent = diffName;
+      lbDiffLabel.textContent = key === 'easy' ? 'Новичок' : key === 'medium' ? 'Любитель' : 'Профи';
       rows = r; cols = c; totalMines = m;
       initGame();
       loadLeaderboard();
@@ -235,13 +136,11 @@
 
     function initGame() {
       clearInterval(timerInterval);
-      seconds = 0; flags = 0; opened = 0;
-      gameOver = false; firstClick = true;
+      seconds = 0; flags = 0; opened = 0; gameOver = false; firstClick = true;
       timerEl.textContent = '000';
       minesEl.textContent = totalMines;
       resetBtn.textContent = '🙂';
-
-      boardEl.style.gridTemplateColumns = `repeat(${cols}, 28px)`;
+      boardEl.style.gridTemplateColumns = 'repeat(' + cols + ', 28px)';
       boardEl.innerHTML = '';
       grid = [];
 
@@ -250,8 +149,8 @@
         for (let c = 0; c < cols; c++) {
           const el = document.createElement('div');
           el.className = 'cell';
-          el.addEventListener('click', () => handleOpen(r, c));
-          el.addEventListener('contextmenu', (e) => { e.preventDefault(); handleFlag(r, c); });
+          el.onclick = () => handleOpen(r, c);
+          el.oncontextmenu = (e) => { e.preventDefault(); handleFlag(r, c); };
           boardEl.appendChild(el);
           row.push({ r, c, mine: false, open: false, flag: false, count: 0, el });
         }
@@ -304,7 +203,6 @@
       if (gameOver) return;
       const cell = grid[r][c];
       if (cell.open || cell.flag) return;
-
       if (firstClick) {
         firstClick = false;
         placeMines(r, c);
@@ -313,97 +211,92 @@
           timerEl.textContent = String(seconds).padStart(3, '0');
         }, 1000);
       }
+      if (cell.mine) { endGame(false, cell); return; }
+      reveal(cell);
+      if (opened === rows * cols - totalMines) endGame(true);
+    }
 
-      if (cell.mine) {
-      endGame(false, cell);
-return;
-}
-reveal(cell);
-if (opened === rows * cols - totalMines) endGame(true);
-}
-function reveal(cell) {
-if (cell.open || cell.flag) return;
-cell.open = true;
-cell.el.classList.add('open');
-opened++;
-if (cell.count > 0) {
-cell.el.textContent = cell.count;
-cell.el.classList.add('c' + cell.count);
-} else {
-neighbors(cell.r, cell.c).forEach(reveal);
-}
-}
-function endGame(win, explodedCell) {
-gameOver = true;
-clearInterval(timerInterval);
-resetBtn.textContent = win ? '😎' : '😵';
-grid.flat().forEach(cell => {
-if (cell.mine) {
-cell.el.textContent = '💣';
-if (!win) cell.el.classList.add('open');
-}
-});
-if (explodedCell) explodedCell.el.classList.add('mine');
-if (win && seconds > 0) {
-document.getElementById('final-time').textContent = seconds;
-winModal.style.display = 'flex';
-nameInput.focus();
-}
-}
-function closeModal() {
-winModal.style.display = 'none';
-}
-async function submitScore() {
-const rawName = nameInput.value.trim() || 'Аноним';
-const safeName = rawName.replace(/[<>]/g, '').slice(0, 20);
-localStorage.setItem('ms_nick', safeName);
-const btn = document.getElementById('save-score-btn');
-btn.disabled = true;
-btn.textContent = 'Сохранение...';
-try {
-await fetch(${DB_URL}/scores/${diffKey}.json, {
-method: 'POST',
-headers: { 'Content-Type': 'application/json' },
-body: JSON.stringify({
-name: safeName,
-time: seconds,
-date: Date.now()
-})
-});
-closeModal();
-loadLeaderboard();
-} catch (e) {
-alert('Не удалось сохранить рекорд. Проверьте настройки правил Firebase.');
-} finally {
-btn.disabled = false;
-btn.textContent = 'Сохранить';
-}
-}
-async function loadLeaderboard() {
-lbBody.innerHTML = 'Загрузка...';
-try {
-const res = await fetch(${DB_URL}/scores/${diffKey}.json);
-const data = await res.json();
-if (!data) {
-lbBody.innerHTML = 'Пока нет рекордов. Будь первым!';
-return;
-}
-const list = Object.values(data)
-.filter(item => item && typeof item.time === 'number' && item.time > 0)
-.sort((a, b) => a.time - b.time)
-.slice(0, 10);
-lbBody.innerHTML = list.map((item, idx) => {
-const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : ${idx + 1}.;
-const escName = String(item.name).replace(/[<>&]/g, c => ({'<':'<','>':'>','&':'&'}[c]));
-return `
-${medal}
-${escName}
-${item.time} сек
-`;
-}).join('');
-} catch (e) {
-lbBody.innerHTML = 'Ошибка загрузки базы';
-}
-}
-initGame();
-loadLeaderboard();
+    function reveal(cell) {
+      if (cell.open || cell.flag) return;
+      cell.open = true;
+      cell.el.classList.add('open');
+      opened++;
+      if (cell.count > 0) {
+        cell.el.textContent = cell.count;
+        cell.el.classList.add('c' + cell.count);
+      } else {
+        neighbors(cell.r, cell.c).forEach(reveal);
+      }
+    }
+
+    function endGame(win, explodedCell) {
+      gameOver = true;
+      clearInterval(timerInterval);
+      resetBtn.textContent = win ? '😎' : '😵';
+      grid.flat().forEach(cell => {
+        if (cell.mine) {
+          cell.el.textContent = '💣';
+          if (!win) cell.el.classList.add('open');
+        }
+      });
+      if (explodedCell) explodedCell.el.classList.add('mine');
+      if (win && seconds > 0) {
+        document.getElementById('final-time').textContent = seconds;
+        winModal.style.display = 'flex';
+        nameInput.focus();
+      }
+    }
+
+    function closeModal() { winModal.style.display = 'none'; }
+
+    async function submitScore() {
+      const safeName = (nameInput.value.trim() || 'Аноним').replace(/[<>]/g, '').slice(0, 20);
+      localStorage.setItem('ms_nick', safeName);
+      const btn = document.getElementById('save-score-btn');
+      btn.disabled = true; btn.textContent = 'Сохранение...';
+      try {
+        const res = await fetch(DB_URL + '/scores/' + diffKey + '.json', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name: safeName, time: seconds, date: Date.now() })
+        });
+        if (!res.ok) throw new Error(res.status);
+        closeModal();
+        loadLeaderboard();
+      } catch (e) {
+        alert('Ошибка сохранения (' + e.message + '). Проверьте вкладку «Регулировать» в Firebase.');
+      } finally {
+        btn.disabled = false; btn.textContent = 'Сохранить';
+      }
+    }
+
+    async function loadLeaderboard() {
+      lbBody.innerHTML = '<tr><td colspan="3" style="color:#8b949e; text-align:center;">Загрузка...</td></tr>';
+      try {
+        const res = await fetch(DB_URL + '/scores/' + diffKey + '.json');
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        if (!data) {
+          lbBody.innerHTML = '<tr><td colspan="3" style="color:#8b949e; text-align:center;">Пока нет рекордов. Будь первым!</td></tr>';
+          return;
+        }
+        const list = Object.values(data)
+          .filter(x => x && typeof x.time === 'number' && x.time > 0)
+          .sort((a, b) => a.time - b.time)
+          .slice(0, 10);
+
+        lbBody.innerHTML = list.map((item, i) => {
+          const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : (i + 1) + '.';
+          const name = String(item.name).replace(/[<>&]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]));
+          return '<tr><td>' + medal + '</td><td>' + name + '</td><td class="time-col">' + item.time + ' сек</td></tr>';
+        }).join('');
+      } catch (e) {
+        lbBody.innerHTML = '<tr><td colspan="3" style="color:#f85149; text-align:center;">Ошибка: ' + e.message + '</td></tr>';
+      }
+    }
+
+    initGame();
+    loadLeaderboard();
+  </script>
+</body>
+</html>
