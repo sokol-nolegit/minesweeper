@@ -1,6 +1,6 @@
 # minesweeper
 Интерактивный сапёр для вашей страницы <a href="https://sokol-nolegit.github.io/minesweeper/">
-    <kbd>💣 PLAY MINESWEEPER</kbd>
+    <kbd>💣 PLAY MINESWEEPER <-- Это кнопка </kbd>
 
 > \[!CAUTION\]
 > Если не знаете как правильно запускать, просмотрите "# 🚀 Установка и запуск"
