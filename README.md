@@ -25,8 +25,6 @@
 
 * **Вопросы по работе:** [тыкайте](https://github.com/sokol-nolegit/minesweeper/pulls)
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="../../blob/output/minesweeper-contribution-graph-dark.svg?raw=true">
-  <source media="(prefers-color-scheme: light)" srcset="../../blob/output/minesweeper-contribution-graph.svg?raw=true">
-  <img alt="minesweeper contribution graph" src="../../blob/output/minesweeper-contribution-graph.svg?raw=true">
-</picture>
+<td valign="middle">
+  <img src="./cat.gif" alt="котек" width="200" height="200">
+</td>
