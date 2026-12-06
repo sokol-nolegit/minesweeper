@@ -110,7 +110,8 @@
       "use strict";
 
       const API_KEY = "AIzaSyA1Mh9Nq6sqKLrlcRJa2wGNf3NCOGWERls";
-      const DB_URL = "https://minesweepers-9b975-default-rtdb.europe-west1.firebasedatabase.app";
+      const DB_URL = "https://firebasedatabase.app";
+      const AUTH_URL = ["https://", "identitytoolkit", "about:sanitized", API_KEY].join("");
 
       const CONFIGS = Object.freeze({
         easy:   Object.freeze({ label: 'Новичок',  rows: 9,  cols: 9,  mines: 10, minTime: 0.8 }),
@@ -120,16 +121,11 @@
 
       let diffKey = 'easy', rows = 9, cols = 9, totalMines = 10;
       let grid = [], gameOver = false, firstClick = true, flags = 0, opened = 0;
-      let timerInterval = null, seconds = 0;
-      let authData = null;
+      let timerInterval = null, seconds = 0, authData = null;
 
       let session = {
-        startTime: 0,
-        clicks: [],
-        mouseMoves: 0,
-        clickOffsets: new Set(),
-        verifiedWin: false,
-        finalTime: 0
+        startTime: 0, clicks: [], mouseMoves: 0,
+        clickOffsets: new Set(), verifiedWin: false, finalTime: 0
       };
 
       const boardEl = document.getElementById('board');
@@ -147,12 +143,12 @@
 
       async function ensureAuth() {
         if (authData && authData.expiresAt > Date.now()) return authData;
-        const res = await fetch(`https://googleapis.com{API_KEY}`, {
+        const res = await fetch(AUTH_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ returnSecureToken: true })
         });
-        if (!res.ok) throw new Error('Ошибка авторизации Firebase (' + res.status + ')');
+        if (!res.ok) throw new Error('Ошибка авторизации (' + res.status + ')');
         const data = await res.json();
         authData = {
           uid: data.localId,
@@ -162,13 +158,13 @@
         return authData;
       }
 
-      boardEl.addEventListener('mousemove', (e) => {
+      boardEl.addEventListener('mousemove', function (e) {
         if (e.isTrusted && !gameOver) session.mouseMoves++;
       });
 
       function makeSignature(diff, timeVal, clicksCount, uid) {
         const uidPart = uid ? uid.slice(0, 8) : 'anon';
-        const raw = `${diff}|${rows * cols}|${totalMines}|${timeVal}|${clicksCount}|${uidPart}|SokolGuard2026`;
+        const raw = diff + '|' + (rows * cols) + '|' + totalMines + '|' + timeVal + '|' + clicksCount + '|' + uidPart + '|SokolGuard2026';
         let hash = 0;
         for (let i = 0; i < raw.length; i++) {
           hash = ((hash << 5) - hash) + raw.charCodeAt(i);
@@ -179,11 +175,7 @@
 
       function verifyGameSession() {
         const cfg = CONFIGS[diffKey];
-        if (!cfg) return null;
-
-        const expectedSafeCells = (cfg.rows * cfg.cols) - cfg.mines;
-        if (opened !== expectedSafeCells) return null;
-        if (session.startTime <= 0) return null;
+        if (!cfg || opened !== (cfg.rows * cfg.cols) - cfg.mines || session.startTime <= 0) return null;
 
         const realDuration = Number(((performance.now() - session.startTime) / 1000).toFixed(2));
         const dynamicMin = Math.max(cfg.minTime, Number((session.clicks.length * 0.12).toFixed(2)));
@@ -200,16 +192,13 @@
           if (session.clicks.length >= 5 && session.clickOffsets.size <= 1) return null;
         }
 
-        return {
-          time: realDuration,
-          clicksCount: session.clicks.length
-        };
+        return { time: realDuration };
       }
 
       function setDiff(key, btn) {
         const cfg = CONFIGS[key];
         if (!cfg) return;
-        document.querySelectorAll('#diff-controls button').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('#diff-controls button').forEach(function (b) { b.classList.remove('active'); });
         btn.classList.add('active');
         diffKey = key;
         lbDiffLabel.textContent = cfg.label;
@@ -221,17 +210,10 @@
       function initGame() {
         clearInterval(timerInterval);
         seconds = 0; flags = 0; opened = 0; gameOver = false; firstClick = true;
-        session = {
-          startTime: 0,
-          clicks: [],
-          mouseMoves: 0,
-          clickOffsets: new Set(),
-verifiedWin: false,
-finalTime: 0
-};
-timerEl.textContent = '000';
-minesEl.textContent = totalMines;
-resetBtn.textContent = '🙂';
+        session = { startTime: 0, clicks: [], mouseMoves: 0, clickOffsets: new Set(), verifiedWin: false, finalTime: 0 };
+        timerEl.textContent = '000';
+        minesEl.textContent = totalMines;
+        resetBtn.textContent = '🙂';
 boardEl.style.gridTemplateColumns = 'repeat(' + cols + ', 28px)';
 boardEl.innerHTML = '';
 grid = [];
@@ -240,13 +222,10 @@ const row = [];
 for (let c = 0; c < cols; c++) {
 const el = document.createElement('div');
 el.className = 'cell';
-el.addEventListener('click', (e) => handleOpen(r, c, e));
-el.addEventListener('contextmenu', (e) => {
-e.preventDefault();
-handleFlag(r, c, e);
-});
+el.addEventListener('click', function (e) { handleOpen(r, c, e); });
+el.addEventListener('contextmenu', function (e) { e.preventDefault(); handleFlag(r, c, e); });
 boardEl.appendChild(el);
-row.push({ r, c, mine: false, open: false, flag: false, count: 0, el });
+row.push({ r: r, c: c, mine: false, open: false, flag: false, count: 0, el: el });
 }
 grid.push(row);
 }
@@ -265,7 +244,7 @@ for (let r = 0; r < rows; r++) {
 for (let c = 0; c < cols; c++) {
 if (grid[r][c].mine) continue;
 let count = 0;
-neighbors(r, c).forEach(n => { if (n.mine) count++; });
+neighbors(r, c).forEach(function (n) { if (n.mine) count++; });
 grid[r][c].count = count;
 }
 }
@@ -282,11 +261,10 @@ if (nr >= 0 && nr < rows && nc >= 0 && nc < cols) list.push(grid[nr][nc]);
 return list;
 }
 function handleFlag(r, c, e) {
-if (!e || !e.isTrusted) return;
-if (gameOver || grid[r][c].open) return;
+if (!e || !e.isTrusted || gameOver || grid[r][c].open) return;
 if (session.startTime > 0) {
 session.clicks.push(performance.now());
-session.clickOffsets.add(${Math.round(e.offsetX)}:${Math.round(e.offsetY)});
+session.clickOffsets.add(Math.round(e.offsetX) + ':' + Math.round(e.offsetY));
 }
 const cell = grid[r][c];
 cell.flag = !cell.flag;
@@ -295,8 +273,7 @@ flags += cell.flag ? 1 : -1;
 minesEl.textContent = totalMines - flags;
 }
 function handleOpen(r, c, e) {
-if (!e || !e.isTrusted) return;
-if (gameOver) return;
+if (!e || !e.isTrusted || gameOver) return;
 const cell = grid[r][c];
 if (cell.open || cell.flag) return;
 const now = performance.now();
@@ -304,13 +281,13 @@ if (firstClick) {
 firstClick = false;
 session.startTime = now;
 placeMines(r, c);
-timerInterval = setInterval(() => {
+timerInterval = setInterval(function () {
 seconds = Math.min(999, Math.floor((performance.now() - session.startTime) / 1000));
 timerEl.textContent = String(seconds).padStart(3, '0');
 }, 250);
 }
 session.clicks.push(now);
-session.clickOffsets.add(${Math.round(e.offsetX)}:${Math.round(e.offsetY)});
+session.clickOffsets.add(Math.round(e.offsetX) + ':' + Math.round(e.offsetY));
 if (cell.mine) { endGame(false, cell); return; }
 reveal(cell);
 if (opened === rows * cols - totalMines) endGame(true);
@@ -331,7 +308,7 @@ function endGame(win, explodedCell) {
 gameOver = true;
 clearInterval(timerInterval);
 resetBtn.textContent = win ? '😎' : '😵';
-grid.flat().forEach(cell => {
+grid.flat().forEach(function (cell) {
 if (cell.mine) {
 cell.el.textContent = '💣';
 if (!win) cell.el.classList.add('open');
@@ -356,16 +333,12 @@ winModal.style.display = 'none';
 session.verifiedWin = false;
 }
 async function submitScore(e) {
-if (!e || !e.isTrusted) return;
-if (!session.verifiedWin || session.finalTime <= 0) {
-alert('Ошибка проверки игровой сессии.');
-return;
-}
+if (!e || !e.isTrusted || !session.verifiedWin || session.finalTime <= 0) return;
 saveBtn.disabled = true;
 saveBtn.textContent = 'Сохранение...';
 try {
 const user = await ensureAuth();
-const safeName = (nameInput.value.trim() || 'Аноним').replace(/[<>]/g, '').slice(0, 20);
+const safeName = (nameInput.value.trim() || 'Аноним').replace(/[<>&"']/g, '').slice(0, 20);
 localStorage.setItem('ms_nick', safeName);
 const sig = makeSignature(diffKey, session.finalTime, session.clicks.length, user.uid);
 const payload = {
@@ -376,16 +349,14 @@ sig: sig,
 date: { ".sv": "timestamp" }
 };
 session.verifiedWin = false;
-const url = ${DB_URL}/v2_board_x9/${diffKey}/${user.uid}.json?auth=${user.token};
+const url = DB_URL + '/v2_board_x9/' + diffKey + '/' + user.uid + '.json?auth=' + user.token;
 const res = await fetch(url, {
 method: 'PUT',
 headers: { 'Content-Type': 'application/json' },
 body: JSON.stringify(payload)
 });
 if (!res.ok) {
-if (res.status === 401) {
-throw new Error('Рекорд не побил ваш прошлый результат или не прошло 30 сек.');
-}
+if (res.status === 401) throw new Error('Рекорд не побил ваш прошлый результат или не прошло 30 сек.');
 throw new Error('HTTP ' + res.status);
 }
 closeModal();
@@ -400,7 +371,7 @@ saveBtn.textContent = 'Сохранить';
 async function loadLeaderboard() {
 lbBody.innerHTML = 'Загрузка...';
 try {
-const res = await fetch(${DB_URL}/v2_board_x9/${diffKey}.json);
+const res = await fetch(DB_URL + '/v2_board_x9/' + diffKey + '.json');
 if (!res.ok) throw new Error('HTTP ' + res.status);
 const data = await res.json();
 if (!data) {
@@ -408,24 +379,34 @@ lbBody.innerHTML = 'Пока нет рекордов. Будь первым!';
 return;
 }
 const list = Object.values(data)
-.filter(x => x && typeof x.time === 'number' && x.time >= CONFIGS[diffKey].minTime && typeof x.sig === 'string')
-.sort((a, b) => a.time - b.time)
+.filter(function (x) { return x && typeof x.time === 'number' && x.time >= CONFIGS[diffKey].minTime && typeof x.sig === 'string'; })
+.sort(function (a, b) { return a.time - b.time; })
 .slice(0, 5);
 if (list.length === 0) {
 lbBody.innerHTML = 'Пока нет рекордов. Будь первым!';
 return;
 }
-lbBody.innerHTML = list.map((item, i) => {
-const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : (i + 1) + '.';
-const name = String(item.name).replace(/[<>&]/g, c => ({'<':'<','>':'>','&':'&'}[c]));
-return '' + medal + '' + name + '' + item.time + ' сек';
-}).join('');
+lbBody.innerHTML = '';
+list.forEach(function (item, i) {
+const tr = document.createElement('tr');
+const tdRank = document.createElement('td');
+const tdName = document.createElement('td');
+const tdTime = document.createElement('td');
+tdRank.textContent = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : (i + 1) + '.';
+tdName.textContent = String(item.name);
+tdTime.className = 'time-col';
+tdTime.textContent = item.time + ' сек';
+tr.appendChild(tdRank);
+tr.appendChild(tdName);
+tr.appendChild(tdTime);
+lbBody.appendChild(tr);
+});
 } catch (err) {
 lbBody.innerHTML = 'Ошибка: ' + err.message + '';
 }
 }
-document.querySelectorAll('#diff-controls button').forEach(btn => {
-btn.addEventListener('click', () => setDiff(btn.dataset.diff, btn));
+document.querySelectorAll('#diff-controls button').forEach(function (btn) {
+btn.addEventListener('click', function () { setDiff(btn.dataset.diff, btn); });
 });
 resetBtn.addEventListener('click', initGame);
 saveBtn.addEventListener('click', submitScore);
