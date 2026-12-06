@@ -105,133 +105,129 @@
     </div>
   </div>
 
-  <script type="module">
-    import { initializeApp } from "https://gstatic.com";
-    import { getAuth, signInAnonymously, onAuthStateChanged } from "https://gstatic.com";
+  <script>
+    (function () {
+      "use strict";
 
-    const firebaseConfig = {
-      apiKey: "AIzaSyA1Mh9Nq6sqKLrlcRJa2wGNf3NCOGWERls",
-      authDomain: "minesweepers-9b975.firebaseapp.com",
-      databaseURL: "https://minesweepers-9b975-default-rtdb.europe-west1.firebasedatabase.app",
-      projectId: "minesweepers-9b975",
-      storageBucket: "minesweepers-9b975.firebasestorage.app",
-      messagingSenderId: "169554977023",
-      appId: "1:169554977023:web:c59a7c58718526226facca",
-      measurementId: "G-T5TRYHT6TV"
-    };
+      const API_KEY = "AIzaSyA1Mh9Nq6sqKLrlcRJa2wGNf3NCOGWERls";
+      const DB_URL = "https://minesweepers-9b975-default-rtdb.europe-west1.firebasedatabase.app";
 
-    const app = initializeApp(firebaseConfig);
-    const auth = getAuth(app);
-    const DB_URL = firebaseConfig.databaseURL;
+      const CONFIGS = Object.freeze({
+        easy:   Object.freeze({ label: 'Новичок',  rows: 9,  cols: 9,  mines: 10, minTime: 0.8 }),
+        medium: Object.freeze({ label: 'Любитель', rows: 16, cols: 16, mines: 40, minTime: 8.0 }),
+        hard:   Object.freeze({ label: 'Профи',    rows: 16, cols: 30, mines: 99, minTime: 25.0 })
+      });
 
-    let currentUser = null;
-    signInAnonymously(auth).catch((err) => console.error("Auth error:", err));
-    onAuthStateChanged(auth, (user) => {
-      if (user) currentUser = user;
-    });
+      let diffKey = 'easy', rows = 9, cols = 9, totalMines = 10;
+      let grid = [], gameOver = false, firstClick = true, flags = 0, opened = 0;
+      let timerInterval = null, seconds = 0;
+      let authData = null;
 
-    const CONFIGS = Object.freeze({
-      easy:   Object.freeze({ label: 'Новичок',  rows: 9,  cols: 9,  mines: 10, minTime: 2.0 }),
-      medium: Object.freeze({ label: 'Любитель', rows: 16, cols: 16, mines: 40, minTime: 10.0 }),
-      hard:   Object.freeze({ label: 'Профи',    rows: 16, cols: 30, mines: 99, minTime: 30.0 })
-    });
-
-    let diffKey = 'easy', rows = 9, cols = 9, totalMines = 10;
-    let grid = [], gameOver = false, firstClick = true, flags = 0, opened = 0;
-    let timerInterval = null, seconds = 0;
-
-    let session = {
-      startTime: 0,
-      clicks: [],
-      mouseMoves: 0,
-      clickOffsets: new Set(),
-      verifiedWin: false,
-      finalTime: 0,
-      signature: ''
-    };
-
-    const boardEl = document.getElementById('board');
-    const minesEl = document.getElementById('mines-left');
-    const timerEl = document.getElementById('timer');
-    const resetBtn = document.getElementById('reset-btn');
-    const lbBody = document.getElementById('lb-body');
-    const lbDiffLabel = document.getElementById('lb-diff-label');
-    const winModal = document.getElementById('win-modal');
-    const nameInput = document.getElementById('player-name');
-    const saveBtn = document.getElementById('save-score-btn');
-    const closeModalBtn = document.getElementById('close-modal-btn');
-
-    nameInput.value = localStorage.getItem('ms_nick') || '';
-
-    boardEl.addEventListener('mousemove', (e) => {
-      if (e.isTrusted && !gameOver) session.mouseMoves++;
-    });
-
-    function makeSignature(diff, timeVal, clicksCount) {
-      const uidPart = currentUser ? currentUser.uid.slice(0, 8) : 'anon';
-      const raw = `${diff}|${rows * cols}|${totalMines}|${timeVal}|${clicksCount}|${uidPart}|SokolGuard2026`;
-      let hash = 0;
-      for (let i = 0; i < raw.length; i++) {
-        hash = ((hash << 5) - hash) + raw.charCodeAt(i);
-        hash |= 0;
-      }
-      return 'sg_' + Math.abs(hash).toString(36) + '_' + clicksCount;
-    }
-
-    function verifyGameSession() {
-      const cfg = CONFIGS[diffKey];
-      if (!cfg) return null;
-
-      const expectedSafeCells = (cfg.rows * cfg.cols) - cfg.mines;
-      if (opened !== expectedSafeCells) return null;
-      if (session.startTime <= 0) return null;
-
-      const realDuration = Number(((performance.now() - session.startTime) / 1000).toFixed(2));
-      if (realDuration < cfg.minTime || realDuration > 9999) return null;
-
-      // Проверка количества кликов и скорости между ними
-      if (session.clicks.length < 3) return null;
-      for (let i = 1; i < session.clicks.length; i++) {
-        if (session.clicks[i] - session.clicks[i - 1] < 40) return null;
-      }
-
-      // Защита от автокликеров: на ПК должны быть движения мыши и разные пиксели клика внутри клеток
-      const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
-      if (!isTouch) {
-        if (session.mouseMoves < 5) return null;
-        if (session.clicks.length >= 5 && session.clickOffsets.size <= 1) return null;
-      }
-
-      return {
-        time: realDuration,
-        clicksCount: session.clicks.length,
-        sig: makeSignature(diffKey, realDuration, session.clicks.length)
+      let session = {
+        startTime: 0,
+        clicks: [],
+        mouseMoves: 0,
+        clickOffsets: new Set(),
+        verifiedWin: false,
+        finalTime: 0
       };
-    }
 
-    function setDiff(key, btn) {
-      const cfg = CONFIGS[key];
-      if (!cfg) return;
-      document.querySelectorAll('#diff-controls button').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      diffKey = key;
-      lbDiffLabel.textContent = cfg.label;
-      rows = cfg.rows; cols = cfg.cols; totalMines = cfg.mines;
-      initGame();
-      loadLeaderboard();
-    }
+      const boardEl = document.getElementById('board');
+      const minesEl = document.getElementById('mines-left');
+      const timerEl = document.getElementById('timer');
+      const resetBtn = document.getElementById('reset-btn');
+      const lbBody = document.getElementById('lb-body');
+      const lbDiffLabel = document.getElementById('lb-diff-label');
+      const winModal = document.getElementById('win-modal');
+      const nameInput = document.getElementById('player-name');
+      const saveBtn = document.getElementById('save-score-btn');
+      const closeModalBtn = document.getElementById('close-modal-btn');
 
-    function initGame() {
-      clearInterval(timerInterval);
-      seconds = 0; flags = 0; opened = 0; gameOver = false; firstClick = true;
-session = {
-startTime: 0,
-clicks: [],
-mouseMoves: 0,
-clickOffsets: new Set(),
+      nameInput.value = localStorage.getItem('ms_nick') || '';
+
+      async function ensureAuth() {
+        if (authData && authData.expiresAt > Date.now()) return authData;
+        const res = await fetch(`https://googleapis.com{API_KEY}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ returnSecureToken: true })
+        });
+        if (!res.ok) throw new Error('Ошибка авторизации Firebase (' + res.status + ')');
+        const data = await res.json();
+        authData = {
+          uid: data.localId,
+          token: data.idToken,
+          expiresAt: Date.now() + (Number(data.expiresIn || 3600) - 60) * 1000
+        };
+        return authData;
+      }
+
+      boardEl.addEventListener('mousemove', (e) => {
+        if (e.isTrusted && !gameOver) session.mouseMoves++;
+      });
+
+      function makeSignature(diff, timeVal, clicksCount, uid) {
+        const uidPart = uid ? uid.slice(0, 8) : 'anon';
+        const raw = `${diff}|${rows * cols}|${totalMines}|${timeVal}|${clicksCount}|${uidPart}|SokolGuard2026`;
+        let hash = 0;
+        for (let i = 0; i < raw.length; i++) {
+          hash = ((hash << 5) - hash) + raw.charCodeAt(i);
+          hash |= 0;
+        }
+        return 'sg_' + Math.abs(hash).toString(36) + '_' + clicksCount;
+      }
+
+      function verifyGameSession() {
+        const cfg = CONFIGS[diffKey];
+        if (!cfg) return null;
+
+        const expectedSafeCells = (cfg.rows * cfg.cols) - cfg.mines;
+        if (opened !== expectedSafeCells) return null;
+        if (session.startTime <= 0) return null;
+
+        const realDuration = Number(((performance.now() - session.startTime) / 1000).toFixed(2));
+        const dynamicMin = Math.max(cfg.minTime, Number((session.clicks.length * 0.12).toFixed(2)));
+        if (realDuration < dynamicMin || realDuration > 9999) return null;
+
+        if (session.clicks.length < 2) return null;
+        for (let i = 1; i < session.clicks.length; i++) {
+          if (session.clicks[i] - session.clicks[i - 1] < 40) return null;
+        }
+
+        const isTouch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+        if (!isTouch) {
+          if (session.mouseMoves < 3) return null;
+          if (session.clicks.length >= 5 && session.clickOffsets.size <= 1) return null;
+        }
+
+        return {
+          time: realDuration,
+          clicksCount: session.clicks.length
+        };
+      }
+
+      function setDiff(key, btn) {
+        const cfg = CONFIGS[key];
+        if (!cfg) return;
+        document.querySelectorAll('#diff-controls button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        diffKey = key;
+        lbDiffLabel.textContent = cfg.label;
+        rows = cfg.rows; cols = cfg.cols; totalMines = cfg.mines;
+        initGame();
+        loadLeaderboard();
+      }
+
+      function initGame() {
+        clearInterval(timerInterval);
+        seconds = 0; flags = 0; opened = 0; gameOver = false; firstClick = true;
+        session = {
+          startTime: 0,
+          clicks: [],
+          mouseMoves: 0,
+          clickOffsets: new Set(),
 verifiedWin: false,
-finalTime: 0,
-signature: ''
+finalTime: 0
 };
 timerEl.textContent = '000';
 minesEl.textContent = totalMines;
@@ -347,7 +343,6 @@ const check = verifyGameSession();
 if (check) {
 session.verifiedWin = true;
 session.finalTime = check.time;
-session.signature = check.sig;
 document.getElementById('final-time').textContent = check.time;
 winModal.style.display = 'flex';
 nameInput.focus();
@@ -369,23 +364,19 @@ return;
 saveBtn.disabled = true;
 saveBtn.textContent = 'Сохранение...';
 try {
-if (!currentUser) {
-const cred = await signInAnonymously(auth);
-currentUser = cred.user;
-}
-const token = await currentUser.getIdToken();
+const user = await ensureAuth();
 const safeName = (nameInput.value.trim() || 'Аноним').replace(/[<>]/g, '').slice(0, 20);
 localStorage.setItem('ms_nick', safeName);
+const sig = makeSignature(diffKey, session.finalTime, session.clicks.length, user.uid);
 const payload = {
 name: safeName,
 time: session.finalTime,
 clicks: session.clicks.length,
-sig: session.signature,
+sig: sig,
 date: { ".sv": "timestamp" }
 };
 session.verifiedWin = false;
-// Записываем по уникальному uid игрока (метод PUT) с токеном авторизации
-const url = ${DB_URL}/v2_board_x9/${diffKey}/${currentUser.uid}.json?auth=${token};
+const url = ${DB_URL}/v2_board_x9/${diffKey}/${user.uid}.json?auth=${user.token};
 const res = await fetch(url, {
 method: 'PUT',
 headers: { 'Content-Type': 'application/json' },
@@ -441,3 +432,4 @@ saveBtn.addEventListener('click', submitScore);
 closeModalBtn.addEventListener('click', closeModal);
 initGame();
 loadLeaderboard();
+})();
