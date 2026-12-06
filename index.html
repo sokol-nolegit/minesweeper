@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="ru">
-<head>
+<head> 
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>SokolNoLegit — Minesweeper</title>
@@ -69,6 +69,10 @@
     }
     .modal-actions { display: flex; gap: 8px; justify-content: center; }
   </style>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="firebase-app-check-compat.js"></script>
+  <script src="firebase-auth-compat.js"></script>
+  <script src="firebase-database-compat.js"></script>
 </head>
 <body>
   <h1>💣 MINESWEEPER</h1>
@@ -109,9 +113,30 @@
     (function () {
       "use strict";
 
-      const API_KEY = "AIzaSyA1Mh9Nq6sqKLrlcRJa2wGNf3NCOGWERls";
-      const DB_URL = "https://minesweepers-9b975-default-rtdb.europe-west1.firebasedatabase.app";
-      const AUTH_URL = ["https://", "identitytoolkit", "about:sanitized", API_KEY].join("");
+      const firebaseConfig = {
+        apiKey: "AIzaSyA1Mh9Nq6sqKLrlcRJa2wGNf3NCOGWERls",
+        authDomain: "https://firebaseapp.com",
+        databaseURL: "https://firebasedatabase.app",
+        projectId: "minesweepers-9b975",
+        storageBucket: "minesweepers-9b975.firebasestorage.app",
+        messagingSenderId: "169554977023",
+        appId: "1:169554977023:web:c59a7c58718526226facca"
+      };
+
+      firebase.initializeApp(firebaseConfig);
+
+      const appCheck = firebase.appCheck();
+      appCheck.activate(
+        new firebase.appCheck.ReCaptchaEnterpriseProvider("6Lcj8EAuAAAAAE6_qqwPYrkqLxTjtNFq1ErCnQGK"),
+        true
+      );
+
+      const auth = firebase.auth();
+      const db = firebase.database();
+
+      let currentUser = null;
+      auth.signInAnonymously().catch(function (err) { console.error("Auth:", err); });
+      auth.onAuthStateChanged(function (user) { if (user) currentUser = user; });
 
       const CONFIGS = Object.freeze({
         easy:   Object.freeze({ label: 'Новичок',  rows: 9,  cols: 9,  mines: 10, minTime: 0.8 }),
@@ -121,7 +146,7 @@
 
       let diffKey = 'easy', rows = 9, cols = 9, totalMines = 10;
       let grid = [], gameOver = false, firstClick = true, flags = 0, opened = 0;
-      let timerInterval = null, seconds = 0, authData = null;
+      let timerInterval = null, seconds = 0;
 
       let session = {
         startTime: 0, clicks: [], mouseMoves: 0,
@@ -140,23 +165,6 @@
       const closeModalBtn = document.getElementById('close-modal-btn');
 
       nameInput.value = localStorage.getItem('ms_nick') || '';
-
-      async function ensureAuth() {
-        if (authData && authData.expiresAt > Date.now()) return authData;
-        const res = await fetch(AUTH_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ returnSecureToken: true })
-        });
-        if (!res.ok) throw new Error('Ошибка авторизации (' + res.status + ')');
-        const data = await res.json();
-        authData = {
-          uid: data.localId,
-          token: data.idToken,
-          expiresAt: Date.now() + (Number(data.expiresIn || 3600) - 60) * 1000
-        };
-        return authData;
-      }
 
       boardEl.addEventListener('mousemove', function (e) {
         if (e.isTrusted && !gameOver) session.mouseMoves++;
@@ -204,16 +212,15 @@
         lbDiffLabel.textContent = cfg.label;
         rows = cfg.rows; cols = cfg.cols; totalMines = cfg.mines;
         initGame();
-        loadLeaderboard();
-      }
-
-      function initGame() {
-        clearInterval(timerInterval);
-        seconds = 0; flags = 0; opened = 0; gameOver = false; firstClick = true;
-        session = { startTime: 0, clicks: [], mouseMoves: 0, clickOffsets: new Set(), verifiedWin: false, finalTime: 0 };
-        timerEl.textContent = '000';
-        minesEl.textContent = totalMines;
-        resetBtn.textContent = '🙂';
+loadLeaderboard();
+}
+function initGame() {
+clearInterval(timerInterval);
+seconds = 0; flags = 0; opened = 0; gameOver = false; firstClick = true;
+session = { startTime: 0, clicks: [], mouseMoves: 0, clickOffsets: new Set(), verifiedWin: false, finalTime: 0 };
+timerEl.textContent = '000';
+minesEl.textContent = totalMines;
+resetBtn.textContent = '🙂';
 boardEl.style.gridTemplateColumns = 'repeat(' + cols + ', 28px)';
 boardEl.innerHTML = '';
 grid = [];
@@ -337,43 +344,35 @@ if (!e || !e.isTrusted || !session.verifiedWin || session.finalTime <= 0) return
 saveBtn.disabled = true;
 saveBtn.textContent = 'Сохранение...';
 try {
-const user = await ensureAuth();
+if (!currentUser) {
+const cred = await auth.signInAnonymously();
+currentUser = cred.user;
+}
 const safeName = (nameInput.value.trim() || 'Аноним').replace(/[<>&"']/g, '').slice(0, 20);
 localStorage.setItem('ms_nick', safeName);
-const sig = makeSignature(diffKey, session.finalTime, session.clicks.length, user.uid);
+const sig = makeSignature(diffKey, session.finalTime, session.clicks.length, currentUser.uid);
 const payload = {
 name: safeName,
 time: session.finalTime,
 clicks: session.clicks.length,
 sig: sig,
-date: { ".sv": "timestamp" }
+date: firebase.database.ServerValue.TIMESTAMP
 };
 session.verifiedWin = false;
-const url = DB_URL + '/v2_board_x9/' + diffKey + '/' + user.uid + '.json?auth=' + user.token;
-const res = await fetch(url, {
-method: 'PUT',
-headers: { 'Content-Type': 'application/json' },
-body: JSON.stringify(payload)
-});
-if (!res.ok) {
-if (res.status === 401) throw new Error('Рекорд не побил ваш прошлый результат или не прошло 30 сек.');
-throw new Error('HTTP ' + res.status);
-}
+await db.ref('v2_board_x9/' + diffKey + '/' + currentUser.uid).set(payload);
 closeModal();
 loadLeaderboard();
 } catch (err) {
-alert('Не удалось сохранить: ' + err.message);
+alert('Не удалось сохранить: ' + (err.message || 'нет прав или не побит личный рекорд'));
 } finally {
 saveBtn.disabled = false;
 saveBtn.textContent = 'Сохранить';
 }
 }
-async function loadLeaderboard() {
+function loadLeaderboard() {
 lbBody.innerHTML = 'Загрузка...';
-try {
-const res = await fetch(DB_URL + '/v2_board_x9/' + diffKey + '.json');
-if (!res.ok) throw new Error('HTTP ' + res.status);
-const data = await res.json();
+db.ref('v2_board_x9/' + diffKey).once('value').then(function (snap) {
+const data = snap.val();
 if (!data) {
 lbBody.innerHTML = 'Пока нет рекордов. Будь первым!';
 return;
@@ -401,9 +400,9 @@ tr.appendChild(tdName);
 tr.appendChild(tdTime);
 lbBody.appendChild(tr);
 });
-} catch (err) {
+}).catch(function (err) {
 lbBody.innerHTML = 'Ошибка: ' + err.message + '';
-}
+});
 }
 document.querySelectorAll('#diff-controls button').forEach(function (btn) {
 btn.addEventListener('click', function () { setDiff(btn.dataset.diff, btn); });
@@ -414,6 +413,6 @@ closeModalBtn.addEventListener('click', closeModal);
 initGame();
 loadLeaderboard();
 })();
-  </script>
+ </script>
 </body>
 </html>
