@@ -112,31 +112,48 @@
   <script>
     (function () {
       "use strict";
-
-      const firebaseConfig = {
-        apiKey: "AIzaSyA1Mh9Nq6sqKLrlcRJa2wGNf3NCOGWERls",
-        authDomain: "https://firebaseapp.com",
-        databaseURL: "https://firebasedatabase.app",
-        projectId: "minesweepers-9b975",
-        storageBucket: "minesweepers-9b975.firebasestorage.app",
-        messagingSenderId: "169554977023",
-        appId: "1:169554977023:web:c59a7c58718526226facca"
-      };
-
-      firebase.initializeApp(firebaseConfig);
-
-      const appCheck = firebase.appCheck();
-      appCheck.activate(
-        new firebase.appCheck.ReCaptchaEnterpriseProvider("6Lcj8EAuAAAAAE6_qqwPYrkqLxTjtNFq1ErCnQGK"),
-        true
-      );
-
-      const auth = firebase.auth();
-      const db = firebase.database();
-
       let currentUser = null;
-      auth.signInAnonymously().catch(function (err) { console.error("Auth:", err); });
-      auth.onAuthStateChanged(function (user) { if (user) currentUser = user; });
+      function loadScript(file) {
+        return new Promise(function (resolve, reject) {
+          var s = document.createElement('script');
+          s.src = ['https://www.', 'gstatic', '.com/firebasejs/10.12.2/', file].join('');
+          s.onload = resolve;
+          s.onerror = reject;
+          document.head.appendChild(s);
+        });
+      }
+
+      Promise.all([
+        loadScript('firebase-app-compat.js'),
+        loadScript('firebase-app-check-compat.js'),
+        loadScript('firebase-auth-compat.js'),
+        loadScript('firebase-database-compat.js')
+      ]).then(function () {
+        const firebaseConfig = {
+          apiKey: "AIzaSyA1Mh9Nq6sqKLrlcRJa2wGNf3NCOGWERls",
+          authDomain: ["minesweepers-9b975", "firebaseapp.com"].join("."),
+          databaseURL: "https://" + ["minesweepers-9b975-default-rtdb", "europe-west1", "firebasedatabase.app"].join("."),
+          projectId: "minesweepers-9b975",
+          storageBucket: ["minesweepers-9b975", "firebasestorage.app"].join("."),
+          messagingSenderId: "169554977023",
+          appId: "1:169554977023:web:c59a7c58718526226facca"
+        };
+
+        firebase.initializeApp(firebaseConfig);
+        const appCheck = firebase.appCheck();
+        appCheck.activate(
+          new firebase.appCheck.ReCaptchaEnterpriseProvider("6Lcj8EAuAAAAAE6_qqwPYrkqLxTjtNFq1ErCnQGK"),
+          true
+        );
+
+        window._fbAuth = firebase.auth();
+        window._fbDb = firebase.database();
+
+        window._fbAuth.signInAnonymously().catch(function (err) { console.error("Auth:", err); });
+        window._fbAuth.onAuthStateChanged(function (user) { if (user) currentUser = user; });
+
+        loadLeaderboard();
+      }); 
 
       const CONFIGS = Object.freeze({
         easy:   Object.freeze({ label: 'Новичок',  rows: 9,  cols: 9,  mines: 10, minTime: 0.8 }),
@@ -345,7 +362,7 @@ saveBtn.disabled = true;
 saveBtn.textContent = 'Сохранение...';
 try {
 if (!currentUser) {
-const cred = await auth.signInAnonymously();
+const cred = await window._fbAuth.signInAnonymously()
 currentUser = cred.user;
 }
 const safeName = (nameInput.value.trim() || 'Аноним').replace(/[<>&"']/g, '').slice(0, 20);
@@ -371,7 +388,7 @@ saveBtn.textContent = 'Сохранить';
 }
 function loadLeaderboard() {
 lbBody.innerHTML = 'Загрузка...';
-db.ref('v2_board_x9/' + diffKey).once('value').then(function (snap) {
+window._fbDb.ref('v2_board_x9/' + diffKey).once('value').then(function (snap) {
 const data = snap.val();
 if (!data) {
 lbBody.innerHTML = 'Пока нет рекордов. Будь первым!';
