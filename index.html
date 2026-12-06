@@ -72,14 +72,14 @@
 </head>
 <body>
   <h1>💣 MINESWEEPER</h1>
-  <div class="controls">
-    <button class="active" onclick="setDiff('easy', 9, 9, 10, this)">Новичок (9×9)</button>
-    <button onclick="setDiff('medium', 16, 16, 40, this)">Любитель (16×16)</button>
-    <button onclick="setDiff('hard', 16, 30, 99, this)">Профи (30×16)</button>
+  <div class="controls" id="diff-controls">
+    <button class="active" data-diff="easy">Новичок (9×9)</button>
+    <button data-diff="medium">Любитель (16×16)</button>
+    <button data-diff="hard">Профи (30×16)</button>
   </div>
   <div class="hud">
     <div>🚩 <span id="mines-left">10</span></div>
-    <button id="reset-btn" onclick="initGame()">🙂</button>
+    <button id="reset-btn">🙂</button>
     <div>⏱️ <span id="timer">000</span></div>
   </div>
   <div id="board"></div>
@@ -99,205 +99,300 @@
       <p style="margin:0; font-size:14px; color:#8b949e;">Время: <strong id="final-time" style="color:#3fb950;">0</strong> сек.</p>
       <input type="text" id="player-name" maxlength="20" placeholder="Ваш ник">
       <div class="modal-actions">
-        <button class="active" id="save-score-btn" onclick="submitScore()">Сохранить</button>
-        <button onclick="closeModal()">Закрыть</button>
+        <button class="active" id="save-score-btn">Сохранить</button>
+        <button id="close-modal-btn">Закрыть</button>
       </div>
     </div>
   </div>
 
-    <script>
-    const HOST = ["minesweepers-9b975-default-rtdb", "europe-west1", "firebasedatabase.app"].join(".");
-    const DB_URL = "https://minesweepers-9b975-default-rtdb.europe-west1.firebasedatabase.app";
+  <script>
+    (function () {
+      "use strict";
 
+      const DB_URL = "https://firebasedatabase.app";
 
-    let diffKey = 'easy', rows = 9, cols = 9, totalMines = 10;
-    let grid = [], gameOver = false, firstClick = true, flags = 0, opened = 0;
-    let timerInterval = null, seconds = 0;
-
-    const boardEl = document.getElementById('board');
-    const minesEl = document.getElementById('mines-left');
-    const timerEl = document.getElementById('timer');
-    const resetBtn = document.getElementById('reset-btn');
-    const lbBody = document.getElementById('lb-body');
-    const lbDiffLabel = document.getElementById('lb-diff-label');
-    const winModal = document.getElementById('win-modal');
-    const nameInput = document.getElementById('player-name');
-
-    nameInput.value = localStorage.getItem('ms_nick') || '';
-
-    function setDiff(key, r, c, m, btn) {
-      document.querySelectorAll('.controls button').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      diffKey = key;
-      lbDiffLabel.textContent = key === 'easy' ? 'Новичок' : key === 'medium' ? 'Любитель' : 'Профи';
-      rows = r; cols = c; totalMines = m;
-      initGame();
-      loadLeaderboard();
-    }
-
-    function initGame() {
-      clearInterval(timerInterval);
-      seconds = 0; flags = 0; opened = 0; gameOver = false; firstClick = true;
-      timerEl.textContent = '000';
-      minesEl.textContent = totalMines;
-      resetBtn.textContent = '🙂';
-      boardEl.style.gridTemplateColumns = 'repeat(' + cols + ', 28px)';
-      boardEl.innerHTML = '';
-      grid = [];
-
-      for (let r = 0; r < rows; r++) {
-        const row = [];
-        for (let c = 0; c < cols; c++) {
-          const el = document.createElement('div');
-          el.className = 'cell';
-          el.onclick = () => handleOpen(r, c);
-          el.oncontextmenu = (e) => { e.preventDefault(); handleFlag(r, c); };
-          boardEl.appendChild(el);
-          row.push({ r, c, mine: false, open: false, flag: false, count: 0, el });
-        }
-        grid.push(row);
-      }
-    }
-
-    function placeMines(safeR, safeC) {
-      let placed = 0;
-      while (placed < totalMines) {
-        const r = Math.floor(Math.random() * rows);
-        const c = Math.floor(Math.random() * cols);
-        if (!grid[r][c].mine && (Math.abs(r - safeR) > 1 || Math.abs(c - safeC) > 1)) {
-          grid[r][c].mine = true;
-          placed++;
-        }
-      }
-      for (let r = 0; r < rows; r++) {
-        for (let c = 0; c < cols; c++) {
-          if (grid[r][c].mine) continue;
-          let count = 0;
-          neighbors(r, c).forEach(n => { if (n.mine) count++; });
-          grid[r][c].count = count;
-        }
-      }
-    }
-
-    function neighbors(r, c) {
-      const list = [];
-      for (let dr = -1; dr <= 1; dr++) {
-        for (let dc = -1; dc <= 1; dc++) {
-          if (dr === 0 && dc === 0) continue;
-          const nr = r + dr, nc = c + dc;
-          if (nr >= 0 && nr < rows && nc >= 0 && nc < cols) list.push(grid[nr][nc]);
-        }
-      }
-      return list;
-    }
-
-    function handleFlag(r, c) {
-      if (gameOver || grid[r][c].open) return;
-      const cell = grid[r][c];
-      cell.flag = !cell.flag;
-      cell.el.textContent = cell.flag ? '🚩' : '';
-      flags += cell.flag ? 1 : -1;
-      minesEl.textContent = totalMines - flags;
-    }
-
-    function handleOpen(r, c) {
-      if (gameOver) return;
-      const cell = grid[r][c];
-      if (cell.open || cell.flag) return;
-      if (firstClick) {
-        firstClick = false;
-        placeMines(r, c);
-        timerInterval = setInterval(() => {
-          seconds = Math.min(999, seconds + 1);
-          timerEl.textContent = String(seconds).padStart(3, '0');
-        }, 1000);
-      }
-      if (cell.mine) { endGame(false, cell); return; }
-      reveal(cell);
-      if (opened === rows * cols - totalMines) endGame(true);
-    }
-
-    function reveal(cell) {
-      if (cell.open || cell.flag) return;
-      cell.open = true;
-      cell.el.classList.add('open');
-      opened++;
-      if (cell.count > 0) {
-        cell.el.textContent = cell.count;
-        cell.el.classList.add('c' + cell.count);
-      } else {
-        neighbors(cell.r, cell.c).forEach(reveal);
-      }
-    }
-
-    function endGame(win, explodedCell) {
-      gameOver = true;
-      clearInterval(timerInterval);
-      resetBtn.textContent = win ? '😎' : '😵';
-      grid.flat().forEach(cell => {
-        if (cell.mine) {
-          cell.el.textContent = '💣';
-          if (!win) cell.el.classList.add('open');
-        }
+      // Замороженные настройки сложностей и минимально возможного времени (в секундах)
+      const CONFIGS = Object.freeze({
+        easy:   Object.freeze({ label: 'Новичок',  rows: 9,  cols: 9,  mines: 10, minTime: 1.5 }),
+        medium: Object.freeze({ label: 'Любитель', rows: 16, cols: 16, mines: 40, minTime: 8.0 }),
+        hard:   Object.freeze({ label: 'Профи',    rows: 16, cols: 30, mines: 99, minTime: 25.0 })
       });
-      if (explodedCell) explodedCell.el.classList.add('mine');
-      if (win && seconds > 0) {
-        document.getElementById('final-time').textContent = seconds;
-        winModal.style.display = 'flex';
-        nameInput.focus();
-      }
-    }
 
-    function closeModal() { winModal.style.display = 'none'; }
+      let diffKey = 'easy', rows = 9, cols = 9, totalMines = 10;
+      let grid = [], gameOver = false, firstClick = true, flags = 0, opened = 0;
+      let timerInterval = null, seconds = 0;
 
-    async function submitScore() {
-      const safeName = (nameInput.value.trim() || 'Аноним').replace(/[<>]/g, '').slice(0, 20);
-      localStorage.setItem('ms_nick', safeName);
-      const btn = document.getElementById('save-score-btn');
-      btn.disabled = true; btn.textContent = 'Сохранение...';
-      try {
-        const res = await fetch(DB_URL + '/scores/' + diffKey + '.json', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name: safeName, time: seconds, date: Date.now() })
-        });
-        if (!res.ok) throw new Error(res.status);
-        closeModal();
-        loadLeaderboard();
-      } catch (e) {
-        alert('Ошибка сохранения (' + e.message + '). Проверьте вкладку «Регулировать» в Firebase.');
-      } finally {
-        btn.disabled = false; btn.textContent = 'Сохранить';
-      }
-    }
+      // Данные античита для текущей партии
+      let session = {
+        startTime: 0,
+        clicks: [],
+        verifiedWin: false,
+        finalTime: 0,
+        signature: ''
+      };
 
-    async function loadLeaderboard() {
-      lbBody.innerHTML = '<tr><td colspan="3" style="color:#8b949e; text-align:center;">Загрузка...</td></tr>';
-      try {
-        const res = await fetch(DB_URL + '/scores/' + diffKey + '.json');
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        const data = await res.json();
-        if (!data) {
-          lbBody.innerHTML = '<tr><td colspan="3" style="color:#8b949e; text-align:center;">Пока нет рекордов. Будь первым!</td></tr>';
-          return;
+      const boardEl = document.getElementById('board');
+      const minesEl = document.getElementById('mines-left');
+      const timerEl = document.getElementById('timer');
+      const resetBtn = document.getElementById('reset-btn');
+      const lbBody = document.getElementById('lb-body');
+      const lbDiffLabel = document.getElementById('lb-diff-label');
+      const winModal = document.getElementById('win-modal');
+      const nameInput = document.getElementById('player-name');
+      const saveBtn = document.getElementById('save-score-btn');
+      const closeModalBtn = document.getElementById('close-modal-btn');
+
+      nameInput.value = localStorage.getItem('ms_nick') || '';
+
+      // Генерация контрольной подписи партии
+      function makeSignature(diff, timeVal, clicksCount) {
+        const raw = `${diff}|${rows * cols}|${totalMines}|${timeVal}|${clicksCount}|SokolGuard2026`;
+        let hash = 0;
+        for (let i = 0; i < raw.length; i++) {
+          hash = ((hash << 5) - hash) + raw.charCodeAt(i);
+          hash |= 0;
         }
-        const list = Object.values(data)
-          .filter(x => x && typeof x.time === 'number' && x.time > 0)
-          .sort((a, b) => a.time - b.time)
-          .slice(0, 5);
-
-        lbBody.innerHTML = list.map((item, i) => {
-          const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : (i + 1) + '.';
-          const name = String(item.name).replace(/[<>&]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]));
-          return '<tr><td>' + medal + '</td><td>' + name + '</td><td class="time-col">' + item.time + ' сек</td></tr>';
-        }).join('');
-      } catch (e) {
-        lbBody.innerHTML = '<tr><td colspan="3" style="color:#f85149; text-align:center;">Ошибка: ' + e.message + '</td></tr>';
+        return 'sg_' + Math.abs(hash).toString(36) + '_' + clicksCount;
       }
-    }
 
-    initGame();
-    loadLeaderboard();
-  </script>
-</body>
-</html>
+      // Проверка честности всей партии при победе
+      function verifyGameSession() {
+        const cfg = CONFIGS[diffKey];
+        if (!cfg) return null;
+
+        const expectedSafeCells = (cfg.rows * cfg.cols) - cfg.mines;
+        if (opened !== expectedSafeCells) return null;
+        if (session.startTime <= 0) return null;
+
+        const realDuration = Number(((performance.now() - session.startTime) / 1000).toFixed(2));
+        if (realDuration < cfg.minTime || realDuration > 9999) return null;
+
+        // Проверка кликов: минимум 2 клика и без сверхчеловеческой скорости автокликера
+        if (session.clicks.length < 2) return null;
+        for (let i = 1; i < session.clicks.length; i++) {
+          if (session.clicks[i] - session.clicks[i - 1] < 35) return null;
+        }
+
+        return {
+          time: realDuration,
+          clicksCount: session.clicks.length,
+          sig: makeSignature(diffKey, realDuration, session.clicks.length)
+        };
+      }
+
+      function setDiff(key, btn) {
+        const cfg = CONFIGS[key];
+        if (!cfg) return;
+        document.querySelectorAll('#diff-controls button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        diffKey = key;
+        lbDiffLabel.textContent = cfg.label;
+        rows = cfg.rows; cols = cfg.cols; totalMines = cfg.mines;
+        initGame();
+        loadLeaderboard();
+      }
+
+      function initGame() {
+        clearInterval(timerInterval);
+        seconds = 0; flags = 0; opened = 0; gameOver = false; firstClick = true;
+        session = { startTime: 0, clicks: [], verifiedWin: false, finalTime: 0, signature: '' };
+        timerEl.textContent = '000';
+        minesEl.textContent = totalMines;
+        resetBtn.textContent = '🙂';
+        boardEl.style.gridTemplateColumns = 'repeat(' + cols + ', 28px)';
+        boardEl.innerHTML = '';
+        grid = [];
+
+        for (let r = 0; r < rows; r++) {
+          const row = [];
+          for (let c = 0; c < cols; c++) {
+            const el = document.createElement('div');
+            el.className = 'cell';
+            el.addEventListener('click', (e) => handleOpen(r, c, e));
+            el.addEventListener('contextmenu', (e) => {
+              e.preventDefault();
+              handleFlag(r, c, e);
+            });
+            boardEl.appendChild(el);
+            row.push({ r, c, mine: false, open: false, flag: false, count: 0, el });
+          }
+          grid.push(row);
+        }
+      }
+
+      function placeMines(safeR, safeC) {
+        let placed = 0;
+        while (placed < totalMines) {
+          const r = Math.floor(Math.random() * rows);
+          const c = Math.floor(Math.random() * cols);
+if (!grid[r][c].mine && (Math.abs(r - safeR) > 1 || Math.abs(c - safeC) > 1)) {
+grid[r][c].mine = true;
+placed++;
+}
+}
+for (let r = 0; r < rows; r++) {
+for (let c = 0; c < cols; c++) {
+if (grid[r][c].mine) continue;
+let count = 0;
+neighbors(r, c).forEach(n => { if (n.mine) count++; });
+grid[r][c].count = count;
+}
+}
+}
+function neighbors(r, c) {
+const list = [];
+for (let dr = -1; dr <= 1; dr++) {
+for (let dc = -1; dc <= 1; dc++) {
+if (dr === 0 && dc === 0) continue;
+const nr = r + dr, nc = c + dc;
+if (nr >= 0 && nr < rows && nc >= 0 && nc < cols) list.push(grid[nr][nc]);
+}
+}
+return list;
+}
+function handleFlag(r, c, e) {
+if (!e || !e.isTrusted) return;
+if (gameOver || grid[r][c].open) return;
+if (session.startTime > 0) {
+session.clicks.push(performance.now());
+}
+const cell = grid[r][c];
+cell.flag = !cell.flag;
+cell.el.textContent = cell.flag ? '🚩' : '';
+flags += cell.flag ? 1 : -1;
+minesEl.textContent = totalMines - flags;
+}
+function handleOpen(r, c, e) {
+// Игнорируем искусственные клики от скриптов/ботов
+if (!e || !e.isTrusted) return;
+if (gameOver) return;
+const cell = grid[r][c];
+if (cell.open || cell.flag) return;
+const now = performance.now();
+if (firstClick) {
+firstClick = false;
+session.startTime = now;
+placeMines(r, c);
+timerInterval = setInterval(() => {
+seconds = Math.min(999, Math.floor((performance.now() - session.startTime) / 1000));
+timerEl.textContent = String(seconds).padStart(3, '0');
+}, 250);
+}
+session.clicks.push(now);
+if (cell.mine) { endGame(false, cell); return; }
+reveal(cell);
+if (opened === rows * cols - totalMines) endGame(true);
+}
+function reveal(cell) {
+if (cell.open || cell.flag) return;
+cell.open = true;
+cell.el.classList.add('open');
+opened++;
+if (cell.count > 0) {
+cell.el.textContent = cell.count;
+cell.el.classList.add('c' + cell.count);
+} else {
+neighbors(cell.r, cell.c).forEach(reveal);
+}
+}
+function endGame(win, explodedCell) {
+gameOver = true;
+clearInterval(timerInterval);
+resetBtn.textContent = win ? '😎' : '😵';
+grid.flat().forEach(cell => {
+if (cell.mine) {
+cell.el.textContent = '💣';
+if (!win) cell.el.classList.add('open');
+}
+});
+if (explodedCell) explodedCell.el.classList.add('mine');
+if (win) {
+const check = verifyGameSession();
+if (check) {
+session.verifiedWin = true;
+session.finalTime = check.time;
+session.signature = check.sig;
+document.getElementById('final-time').textContent = check.time;
+winModal.style.display = 'flex';
+nameInput.focus();
+} else {
+alert('Результат не прошёл проверку честности.');
+}
+}
+}
+function closeModal() {
+winModal.style.display = 'none';
+session.verifiedWin = false; // Запрещаем повторную отправку того же результата
+}
+async function submitScore(e) {
+if (!e || !e.isTrusted) return;
+if (!session.verifiedWin || session.finalTime <= 0) {
+alert('Ошибка проверки игровой сессии.');
+return;
+}
+const safeName = (nameInput.value.trim() || 'Аноним').replace(/[<>]/g, '').slice(0, 20);
+localStorage.setItem('ms_nick', safeName);
+saveBtn.disabled = true;
+saveBtn.textContent = 'Сохранение...';
+// Блокируем повторную отправку одной и той же победы
+const payload = {
+name: safeName,
+time: session.finalTime,
+clicks: session.clicks.length,
+sig: session.signature,
+date: { ".sv": "timestamp" } // Серверное время Firebase!
+};
+session.verifiedWin = false;
+try {
+const res = await fetch(DB_URL + '/scores/' + diffKey + '.json', {
+method: 'POST',
+headers: { 'Content-Type': 'application/json' },
+body: JSON.stringify(payload)
+});
+if (!res.ok) throw new Error(res.status);
+closeModal();
+loadLeaderboard();
+} catch (err) {
+alert('Ошибка сохранения (' + err.message + ').');
+} finally {
+saveBtn.disabled = false;
+saveBtn.textContent = 'Сохранить';
+}
+}
+async function loadLeaderboard() {
+lbBody.innerHTML = 'Загрузка...';
+try {
+const res = await fetch(DB_URL + '/scores/' + diffKey + '.json');
+if (!res.ok) throw new Error('HTTP ' + res.status);
+const data = await res.json();
+if (!data) {
+lbBody.innerHTML = 'Пока нет рекордов. Будь первым!';
+return;
+}
+const list = Object.values(data)
+.filter(x => x && typeof x.time === 'number' && x.time >= CONFIGS[diffKey].minTime && typeof x.sig === 'string')
+.sort((a, b) => a.time - b.time)
+.slice(0, 5);
+if (list.length === 0) {
+lbBody.innerHTML = 'Пока нет рекордов. Будь первым!';
+return;
+}
+lbBody.innerHTML = list.map((item, i) => {
+const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : (i + 1) + '.';
+const name = String(item.name).replace(/[<>&]/g, c => ({'<':'<','>':'>','&':'&'}[c]));
+return '' + medal + '' + name + '' + item.time + ' сек';
+}).join('');
+} catch (err) {
+lbBody.innerHTML = 'Ошибка: ' + err.message + '';
+}
+}
+// Привязываем кнопки через addEventListener вместо onclick в HTML
+document.querySelectorAll('#diff-controls button').forEach(btn => {
+btn.addEventListener('click', () => setDiff(btn.dataset.diff, btn));
+});
+resetBtn.addEventListener('click', initGame);
+saveBtn.addEventListener('click', submitScore);
+closeModalBtn.addEventListener('click', closeModal);
+initGame();
+loadLeaderboard();
+})();
